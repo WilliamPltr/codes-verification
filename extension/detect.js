@@ -21,10 +21,13 @@
     el.getAttribute("data-testid"), el.labels && [...el.labels].map((l) => l.textContent).join(" ")].filter(Boolean).join(" ");
 
 
-  // separate boxes: maxlength=1 inputs, or a group of 4 to 8 narrow inputs in the same block (limit enforced by the site's script)
-  const findBoxes = (inputs) => {
+  // separate boxes: maxlength=1 inputs, or a group of 4 to 8 narrow inputs in the same block (limit enforced by the site's script).
+  // Some sites give the first box a longer maxlength so a pasted code spreads out (login.live.com: 6, then 1 x 5):
+  // with the code's length known, the candidate of that length wins; otherwise the largest one.
+  const findBoxes = (inputs, len) => {
+    const cands = [];
     const singles = inputs.filter((el) => el.maxLength === 1);
-    if (singles.length >= 4 && singles.length <= 8) return singles;
+    if (singles.length >= 4 && singles.length <= 8) cands.push(singles);
     const groups = new Map();
     for (const el of inputs) {
       const w = el.getBoundingClientRect().width;
@@ -35,16 +38,14 @@
         groups.get(a).push(el);
       }
     }
-    let best = null;
-    for (const els of groups.values()) {
-      if (els.length >= 4 && els.length <= 8 && (!best || els.length > best.length)) best = els;
-    }
-    return best;
+    for (const els of groups.values()) if (els.length >= 4 && els.length <= 8) cands.push(els);
+    if (len) return cands.find((c) => c.length === len) || null;
+    return cands.reduce((best, c) => (!best || c.length > best.length ? c : best), null);
   };
 
-  function findField() {
+  function findField(len) {
     const inputs = [...document.querySelectorAll("input")].filter((el) => textual(el) && visible(el));
-    const boxes = findBoxes(inputs);
+    const boxes = findBoxes(inputs, len);
     if (boxes) return { kind: "cases", els: boxes };
     let el = inputs.find((i) => (i.getAttribute("autocomplete") || "").includes("one-time-code"));
     el = el || inputs.find((i) => HINT.test(hint(i)) && !BAD.test(hint(i)));
@@ -108,7 +109,7 @@
   const current = (field) => field.els.map((el) => el.value).join("").trim();
 
   function deliver(item, replacing) {
-    const field = findField();
+    const field = findField(item.code.length);
     const shown = t(replacing ? "newCodeFromIs" : "codeFromIs", item.label || item.sender_domain, item.code);
     const copy = [t("copy"), () => navigator.clipboard.writeText(item.code)];
     if (!field) return toast(shown, [copy]);

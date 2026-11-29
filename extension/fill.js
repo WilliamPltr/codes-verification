@@ -30,10 +30,13 @@ function codesFill(code, mode, allowed) {
   const inputs = [...document.querySelectorAll("input")].filter((el) => textual(el) && visible(el));
 
 
-  // separate boxes: maxlength=1 inputs, or a group of 4 to 8 narrow inputs in the same block (limit enforced by the site's script)
-  const findBoxes = (inputs) => {
+  // separate boxes: maxlength=1 inputs, or a group of 4 to 8 narrow inputs in the same block (limit enforced by the site's script).
+  // Some sites give the first box a longer maxlength so a pasted code spreads out (login.live.com: 6, then 1 x 5):
+  // with the code's length known, the candidate of that length wins; otherwise the largest one.
+  const findBoxes = (inputs, len) => {
+    const cands = [];
     const singles = inputs.filter((el) => el.maxLength === 1);
-    if (singles.length >= 4 && singles.length <= 8) return singles;
+    if (singles.length >= 4 && singles.length <= 8) cands.push(singles);
     const groups = new Map();
     for (const el of inputs) {
       const w = el.getBoundingClientRect().width;
@@ -44,15 +47,13 @@ function codesFill(code, mode, allowed) {
         groups.get(a).push(el);
       }
     }
-    let best = null;
-    for (const els of groups.values()) {
-      if (els.length >= 4 && els.length <= 8 && (!best || els.length > best.length)) best = els;
-    }
-    return best;
+    for (const els of groups.values()) if (els.length >= 4 && els.length <= 8) cands.push(els);
+    if (len) return cands.find((c) => c.length === len) || null;
+    return cands.reduce((best, c) => (!best || c.length > best.length ? c : best), null);
   };
   // 1. separate boxes (one per character)
-  const boxes = findBoxes(inputs);
-  if (boxes && boxes.length === code.length) {
+  const boxes = findBoxes(inputs, code.length);
+  if (boxes) {
     boxes.forEach((el, i) => setValue(el, code[i]));
     boxes[boxes.length - 1].focus();
     return { filled: true, how: "cases" };
