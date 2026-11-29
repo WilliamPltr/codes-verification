@@ -27,6 +27,10 @@ class Domains(unittest.TestCase):
     def test_same_service(self):
         self.assertTrue(same_service("github.com", "noreply.github.com"))
         self.assertTrue(same_service("login.microsoftonline.com", "accountprotection.microsoft.com"))
+        self.assertTrue(same_service("login.live.com", "accountprotection.microsoft.com"))
+        self.assertFalse(same_service("login.live.com", "live.com"))          # free mailbox: anyone can send from it
+        self.assertFalse(same_service("account.microsoft.com", "live.com"))   # one-way alias
+        self.assertFalse(same_service("mail.google.com", "gmail.com"))
         self.assertFalse(same_service("github.com", "github-security.com"))
         self.assertFalse(same_service("accounts.google.com", "gmail.com"))     # anyone can send from gmail.com
         self.assertFalse(same_service("", "github.com"))

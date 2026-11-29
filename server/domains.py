@@ -29,6 +29,18 @@ ALIASES = [
     ["sncf.com", "sncf-connect.com", "connect.sncf"],
 ]
 
+# One-way aliases: a page on the key domain also accepts the senders of the value's service, never the reverse.
+# For login sites whose domain is also a free mailbox (login.live.com, but anyone can mail from @live.com).
+SITE_ALIASES = {
+    "live.com": "microsoft.com",
+}
+
+# Free mailbox providers: anyone can get an address there, so they never count as a service's sender.
+FREE_MAIL = {
+    "gmail.com", "googlemail.com",
+    "outlook.com", "outlook.fr", "hotmail.com", "hotmail.fr", "live.com", "live.fr", "msn.com",
+}
+
 
 def _ascii(name):
     try:
@@ -103,4 +115,7 @@ def same_service(site_host, sender_domain):
     a, b = registrable(site_host), registrable(sender_domain)
     if not a or not b or a in RULES or b in RULES:   # never match on a bare public suffix
         return False
+    if b in FREE_MAIL:
+        return False
+    a = SITE_ALIASES.get(a, a)
     return a == b or any(a in g and b in g for g in _groups())
